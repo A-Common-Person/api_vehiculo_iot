@@ -13,6 +13,11 @@ from app.websocket.manager import crear_evento, manager
 router = APIRouter(tags=["Laboratorio de gestos"])
 permisos = ControlRepository()
 comandos = ComandoRepository()
+GESTOS_LABORATORIO = {
+    1: "Avanzar", 2: "Retroceder", 3: "Girar a la derecha", 4: "Girar a la izquierda",
+    5: "SUBIR_BRAZO", 6: "BAJAR_BRAZO", 9: "DETENER", 10: "Diagonal izquierda",
+    11: "Diagonal derecha", 12: "Velocidad", 13: "Sonido", 15: "Luz",
+}
 
 
 class Gesto(BaseModel):
@@ -27,11 +32,12 @@ async def publicar_gesto(unidad: Annotated[int, Path(gt=0, le=2**31-1)], datos: 
                          sesion: Annotated[SesionActual, Depends(sesion_actual)]):
     if not await asyncio.to_thread(permisos.puede_operar, unidad, sesion.id_sesion):
         raise HTTPException(403, "Sin permiso para operar esta unidad")
+    if datos.codigo not in GESTOS_LABORATORIO or datos.codigo not in CODIGOS_CONTROL:
+        raise HTTPException(422, "Código fuera del catálogo de gestos del laboratorio")
     catalogo = await asyncio.to_thread(comandos.obtener_habilitados, unidad)
-    comando = next((item for item in catalogo if item["codigo"] == datos.codigo), None)
-    if datos.codigo not in CODIGOS_CONTROL or comando is None:
-        raise HTTPException(422, "Comando fuera del catálogo habilitado de la unidad")
-    evento = crear_evento("gesto_simulado", unidad, comando=comando["nombre"],
+    nombre = next((item["nombre"] for item in catalogo if item["codigo"] == datos.codigo),
+                  GESTOS_LABORATORIO[datos.codigo])
+    evento = crear_evento("gesto_simulado", unidad, comando=nombre,
                           codigo=datos.codigo, id_evento=str(datos.id_evento))
     await manager.difundir(unidad, evento)
     return evento

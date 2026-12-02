@@ -74,10 +74,12 @@ def _verificar_canal(id_vehiculo, id_sesion, mensaje):
 class TelemetriaPublica(Suscripcion):
     async def enviar_o_revalidar(self, mensaje=None):
         if mensaje is not None:
-            if mensaje.get("evento") not in {"estado_actual", "movimiento", "demo_movimiento"}:
+            if mensaje.get("evento") not in {"estado_actual", "movimiento", "demo_movimiento", "gesto_simulado"}:
                 mensaje = None
             else:
                 campos = ("evento", "id_vehiculo", "comando", "codigo", "timestamp", "conectado")
+                if mensaje.get("evento") == "gesto_simulado":
+                    campos += ("id_evento",)
                 mensaje = {campo: mensaje[campo] for campo in campos if campo in mensaje}
         return await super().enviar_o_revalidar(mensaje)
 

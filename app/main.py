@@ -13,7 +13,7 @@ from app.config import ORIGENES_CLIENTE, settings
 from app.database import db
 from app.exceptions import RecursoNoEncontradoError, ReglaNegocioError
 from app.routers import administracion, autenticacion, consultas, demos, gestion, movimientos, ws, ws_autenticado
-from app.routers import control_prueba, editor_demos, exhibicion, ws_control, ws_dispositivo
+from app.routers import control_prueba, editor_demos, exhibicion, gestos, ws_control, ws_dispositivo
 from app.services.control_service import control
 from app.services.exhibicion_service import exhibir
 
@@ -45,7 +45,7 @@ async def lifespan(_app):
 app = FastAPI(title="API Vehículo IoT", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ORIGENES_CLIENTE,
+    allow_origins=[*ORIGENES_CLIENTE, "https://practica-5-1-cv-iot-xi.vercel.app"],
     allow_methods=["GET", "POST", "PUT", "DELETE"] if settings.administracion_habilitada else ["GET", "POST"],
     allow_headers=["Authorization", "Content-Type", "X-API-Key"],
 )
@@ -59,6 +59,7 @@ if settings.administracion_habilitada:
     app.include_router(ws_dispositivo.router)
     app.include_router(ws_control.router)
     app.include_router(control_prueba.router)
+    app.include_router(gestos.router)
     app.include_router(editor_demos.router)
     app.include_router(exhibicion.router)
 else:

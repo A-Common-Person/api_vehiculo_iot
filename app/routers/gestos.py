@@ -8,6 +8,7 @@ from app.dependencias_autenticacion import sesion_actual
 from app.repositories.comando_repository import CODIGOS_CONTROL, ComandoRepository
 from app.repositories.control_repository import ControlRepository
 from app.schemas.autenticacion import SesionActual
+from app.services.movimiento_service import MovimientoService
 from app.websocket.manager import crear_evento, manager
 
 router = APIRouter(tags=["Laboratorio de gestos"])
@@ -39,5 +40,24 @@ async def publicar_gesto(unidad: Annotated[int, Path(gt=0, le=2**31-1)], datos: 
                   GESTOS_LABORATORIO[datos.codigo])
     evento = crear_evento("gesto_simulado", unidad, comando=nombre,
                           codigo=datos.codigo, id_evento=str(datos.id_evento))
+    await manager.difundir(unidad, evento)
+    return evento
+
+
+@router.post("/vehiculos/{unidad}/sensores/movimientos", status_code=201,
+             summary="Registrar en RDS un movimiento del teléfono sin enviar órdenes al dispositivo")
+async def registrar_sensor(unidad: Annotated[int, Path(gt=0, le=2**31-1)], datos: Gesto,
+                           sesion: Annotated[SesionActual, Depends(sesion_actual)]):
+    if not await asyncio.to_thread(permisos.puede_operar, unidad, sesion.id_sesion):
+        raise HTTPException(403, "Sin permiso para operar esta unidad")
+    if datos.codigo not in CODIGOS_CONTROL:
+        raise HTTPException(422, "Código fuera de los mandos originales")
+    catalogo = await asyncio.to_thread(comandos.obtener_por_vehiculo, unidad)
+    comando = next((c for c in catalogo if c["codigo"] == datos.codigo and c["activo"]), None)
+    if comando is None:
+        raise HTTPException(422, "Falta el comando activo en el catálogo RDS de esta unidad")
+    registro = await asyncio.to_thread(MovimientoService().ejecutar, unidad, comando["id_comando"], "SENSORES_5_2")
+    evento = crear_evento("movimiento", unidad, comando=registro["comando"], codigo=registro["codigo"],
+                          conectado=registro["conectado"], origen=registro["origen"], id_evento=str(datos.id_evento))
     await manager.difundir(unidad, evento)
     return evento

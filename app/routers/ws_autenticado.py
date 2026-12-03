@@ -78,7 +78,7 @@ class TelemetriaPublica(Suscripcion):
                 mensaje = None
             else:
                 campos = ("evento", "id_vehiculo", "comando", "codigo", "timestamp", "conectado")
-                if mensaje.get("evento") == "gesto_simulado":
+                if mensaje.get("evento") in {"gesto_simulado", "movimiento"}:
                     campos += ("id_evento",)
                 mensaje = {campo: mensaje[campo] for campo in campos if campo in mensaje}
         return await super().enviar_o_revalidar(mensaje)
